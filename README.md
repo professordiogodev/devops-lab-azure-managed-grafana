@@ -66,6 +66,20 @@ Run it **without** `sudo`.
 
 It creates the resource group `rg-grafana` and a storage account whose name starts with `stgraf`, with a container `receipts`. Upload a file or two, and read them a few times, so that the account has some traffic to draw.
 
+<details>
+<summary>Stuck? Commands to make some traffic</summary>
+
+```bash
+SA=$(az storage account list -g rg-grafana --query '[0].name' -o tsv)
+KEY=$(az storage account keys list -g rg-grafana -n "$SA" --query '[0].value' -o tsv)
+for i in 1 2 3 4 5 6 7 8 9 10; do
+  az storage blob upload --account-name "$SA" --account-key "$KEY" -c receipts -n "r$i.txt" -f LAB.md --overwrite -o none
+done
+az storage blob list --account-name "$SA" --account-key "$KEY" -c receipts -o table
+```
+
+</details>
+
 <p align="center"><img src="assets/divider.svg" alt="" width="100%"></p>
 
 ## Part 1 - The workspace
@@ -79,7 +93,21 @@ az extension add -n amg
 az grafana create --help
 ```
 
-Use the **Standard** tier, public access enabled, and tag it `lab=azure-managed-grafana` (the teardown proof looks for the tag). Creation takes about three minutes. Open the **endpoint** URL it prints.
+Add `--skip-role-assignments`: without it the CLI quietly gives **you** access (and roles to the workspace) for you, and Part 2 would have nothing to teach. Use the **Standard** tier, public access enabled, and tag it `lab=azure-managed-grafana` (the teardown proof looks for the tag). Creation takes about three minutes. Open the **endpoint** URL it prints.
+
+<details>
+<summary>Stuck? The create command, with gaps</summary>
+
+```bash
+SUB=$(az account show --query id -o tsv)
+G=grafana-beanie-$(echo "$SUB" | cut -c1-6)
+az grafana create -g rg-grafana -n "$G" -l ___ --sku-tier ___ --tags lab=___ --skip-role-assignments
+az grafana show -g rg-grafana -n "$G" --query properties.endpoint -o tsv
+```
+
+`$G` is your workspace name: set it again if you open a new terminal.
+
+</details>
 
 > [!NOTE]
 > **Predict** You are Owner of the subscription and you just created the workspace. Will Grafana let you in? Try it, and read the page you get.
@@ -99,6 +127,25 @@ az grafana show -g rg-grafana -n <workspace> --query identity
 ```
 
 Your own object id is in `az ad signed-in-user show --query id`, or in the `oid` claim of your token. Role assignments for a new workspace can take **a few minutes** to take effect; if you still see "No Grafana Role Assigned", wait and refresh.
+
+<details>
+<summary>Stuck? The two role assignments, with gaps</summary>
+
+Take the role names and scopes from the table above.
+
+```bash
+WORKSPACE_ID=$(az grafana show -g rg-grafana -n "$G" --query id -o tsv)             # the workspace
+IDENTITY_ID=$(az grafana show -g rg-grafana -n "$G" --query identity.principalId -o tsv)   # its identity
+GROUP_ID=$(az group show -n rg-grafana --query id -o tsv)                      # the resource group
+ME=$(az ad signed-in-user show --query id -o tsv)                          # you
+
+az role assignment create --assignee-object-id "$ME" --assignee-principal-type User \
+  --role "___" --scope "___"
+az role assignment create --assignee-object-id "$IDENTITY_ID" --assignee-principal-type ServicePrincipal \
+  --role "___" --scope "___"
+```
+
+</details>
 
 > [!NOTE]
 > **Think** Why Monitoring Reader and not Contributor? The workspace can now read metrics of every resource in the group. What else could a Grafana with Contributor do if someone edited a panel?
