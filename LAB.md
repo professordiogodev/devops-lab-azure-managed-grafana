@@ -39,6 +39,8 @@ az login
 ./setup.sh
 ```
 
+Run it **without** `sudo`.
+
 It creates the resource group `rg-grafana` and a storage account whose name starts with `stgraf`, with a container `receipts`. Upload a file or two, and read them a few times, so that the account has some traffic to draw.
 
 ---
